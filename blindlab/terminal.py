@@ -1,9 +1,9 @@
 import secrets
 from contextlib import ExitStack
 from .channel import Channel
-from .opening import request
+from .opening import query, request, split_mask
 from .receipt import Receipt
-from .samples import checked_number
+from .samples import WIDTH, checked_number
 
 
 class Inspection:
@@ -30,10 +30,19 @@ class Inspection:
         if self.done:
             raise ValueError('本次已交样')
         self.done = True
-        pages = [link.call(b'P' + bytes([self.number])) for link in self.channels]
-        if pages[0] != pages[1]:
+        # Split the desired sample's unit vector into two uniformly random
+        # masks.  Each site answers one mask with the XOR of the pages it
+        # selects, so neither site sees the sample number and only the
+        # terminal can recombine the two replies.
+        first, second = split_mask(self.number, self.coins)
+        pages = [
+            self.channels[0].call(query(first)),
+            self.channels[1].call(query(second)),
+        ]
+        if any(len(page) != WIDTH for page in pages):
             raise ValueError('两所留样不一致')
-        return Receipt.issue(self.revision, pages[0], self.channels)
+        raw = bytes(left ^ right for left, right in zip(*pages))
+        return Receipt.issue(self.revision, raw, self.channels)
 
     def __enter__(self):
         return self

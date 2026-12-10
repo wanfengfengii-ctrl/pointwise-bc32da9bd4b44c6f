@@ -3,6 +3,7 @@ import struct
 COUNT = 256
 FORM = struct.Struct('<24h')
 WIDTH = FORM.size
+MASK = (COUNT + 7) // 8
 
 
 def checked_number(number):
